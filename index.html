@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tik tac online</title>
+  <style>
+    :root {
+      --bg: #0b0e17; --bg-pattern: none; --surface: #131929; --surface-2: #1c243a;
+      --border: #2a3552; --text: #f3f6ff; --muted: #94a3c4; --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.16); --x-color: #38bdf8; --o-color: #fb7185;
+      --win-color: #22c55e; --gold: #fbbf24; --danger: #ef4444;
+      --cell-bg: rgba(255, 255, 255, 0.03); --cell-radius: 14px;
+      --board-bg: #101624; --board-border: #2a3552;
+      --board-shadow: 0 18px 45px rgba(0, 0, 0, 0.45); --board-gap: 10px;
+      --font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100%; font-family: var(--font); background-color: var(--bg);
+      background-image: var(--bg-pattern); background-attachment: fixed;
+      color: var(--text); -webkit-tap-highlight-color: transparent; overflow-x: hidden;
+    }
+    body.bg-grid { background-image: linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 32px 32px; }
+    body.bg-stars { background-image: radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), radial-gradient(rgba(96,165,250,0.4) 1px, transparent 1px); background-size: 48px 48px, 84px 84px; background-position: 0 0, 24px 36px; }
+    body.bg-aurora { background-image: radial-gradient(ellipse at 15% 15%, rgba(56,189,248,0.25), transparent 50%), radial-gradient(ellipse at 85% 20%, rgba(168,85,247,0.22), transparent 50%), radial-gradient(ellipse at 50% 90%, rgba(16,185,129,0.18), transparent 55%); }
+    body.bg-lava { background-image: radial-gradient(ellipse at 20% 80%, rgba(239,68,68,0.26), transparent 50%), radial-gradient(ellipse at 80% 15%, rgba(249,115,22,0.24), transparent 48%), radial-gradient(ellipse at 50% 50%, rgba(251,191,36,0.08), transparent 60%); }
+    body.bg-galaxy { background-image: radial-gradient(ellipse at 30% 25%, rgba(99,102,241,0.30), transparent 55%), radial-gradient(ellipse at 75% 75%, rgba(236,72,153,0.24), transparent 55%), radial-gradient(rgba(255,255,255,0.45) 1px, transparent 1px); background-size: auto, auto, 56px 56px; }
+    .app { max-width: 960px; margin: 0 auto; padding: 14px 14px 36px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 12px 16px; margin-bottom: 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; letter-spacing: -0.02em; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); border: 1px solid var(--accent); }
+    .header-stats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+    .pill.money { color: var(--gold); border-color: rgba(251,191,36,0.35); background: rgba(251,191,36,0.1); }
+    .icon-btn { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; font-size: 1rem; transition: transform 0.15s ease, border-color 0.15s ease; }
+    .icon-btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .nav-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .nav-tab { background: var(--surface); border: 1px solid var(--border); color: var(--muted); padding: 11px 8px; border-radius: 14px; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: all 0.15s ease; text-align: center; }
+    .nav-tab:hover { color: var(--text); border-color: var(--accent); }
+    .nav-tab.active { background: var(--accent); border-color: var(--accent); color: #ffffff; box-shadow: 0 6px 18px var(--accent-soft); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px; box-shadow: 0 10px 28px rgba(0,0,0,0.22); }
+    .play-grid { display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 14px; align-items: start; }
+    .mode-pills { display: grid; grid-template-columns: repeat(3, 1fr);
+  <script>
+    const SAVE_KEY = "tik_tac_online_save_v1";
+    const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    const THEMES = [
+      { id: "classic-dark", name: "Classic Dark", price: 0, bg: "#0b0e17", surface: "#131929", surface2: "#1c243a", border: "#2a3552", text: "#f3f6ff", muted: "#94a3c4", accent: "#3b82f6", x: "#38bdf8", o: "#fb7185" },
+      { id: "clean-light", name: "Clean Light", price: 0, bg: "#f1f5f9", surface: "#ffffff", surface2: "#e8eef6", border: "#cbd5e1", text: "#0f172a", muted: "#475569", accent: "#2563eb", x: "#0284c7", o: "#e11d48" },
+      { id: "ocean-neon", name: "Ocean Neon", price: 50, bg: "#041824", surface: "#082738", surface2: "#0d364d", border: "#155e75", text: "#ecfeff", muted: "#67e8f9", accent: "#06b6d4", x: "#22d3ee", o: "#fb923c" },
+      { id: "sunset-gold", name: "Sunset Gold", price: 250, bg: "#1c120d", surface: "#2a1b14", surface2: "#3b261c", border: "#78350f", text: "#fef3c7", muted: "#fcd34d", accent: "#f59e0b", x: "#fbbf24", o: "#f43f5e" },
+      { id: "emerald-matrix", name: "Emerald Matrix", price: 750, bg: "#051a12", surface: "#09291d", surface2: "#103b2a", border: "#047857", text: "#ecfdf5", muted: "#6ee7b7", accent: "#10b981", x: "#34d399", o: "#facc15" },
+      { id: "royal-purple", name: "Royal Purple", price: 2500, bg: "#130b24", surface: "#1f1238", surface2: "#2d1b52", border: "#6d28d9", text: "#f5f3ff", muted: "#c4b5fd", accent: "#8b5cf6", x: "#a78bfa", o: "#f472b6" },
+      { id: "cyber-crimson", name: "Cyber Crimson", price: 6000, bg: "#1a070c", surface: "#290c14", surface2: "#3c121e", border: "#be123c", text: "#fff1f2", muted: "#fda4af", accent: "#f43f5e", x: "#fb7185", o: "#38bdf8" },
+      { id: "diamond-frost", name: "Diamond Frost", price: 10000, bg: "#0b1926", surface: "#132a3e", surface2: "#1b3a54", border: "#38bdf8", text: "#f0f9ff", muted: "#bae6fd", accent: "#38bdf8", x: "#7dd3fc", o: "#e879f9" }
+    ];
+    const BOARDS = [
+      { id: "classic", name: "Classic Lines", price: 0, colors: ["#101624", "#2a3552", "#38bdf8"] },
+      { id: "glass", name: "Glass Tiles", price: 40, colors: ["#1e293b", "#94a3b8", "#f8fafc"] },
+      { id: "rounded", name: "Rounded Cards", price: 150, colors: ["#172554", "#3b82f6", "#fb7185"] },
+      { id: "retro", name: "Retro Arcade", price: 500, colors: ["#0f172a", "#22c55e", "#facc15"] },
+      { id: "marble", name: "Golden Marble", price: 1800, colors: ["#272219", "#fbbf24", "#fef3c7"] },
+      { id: "neon", name: "Neon Circuit", price: 5000, colors: ["#0b0e17", "#3b82f6", "#a855f7"] }
+    ];
+    const BACKGROUNDS = [
+      { id: "solid", name: "Solid Sleek", price: 0, css: "linear-gradient(135deg,#0b0e17,#1e293b)" },
+      { id: "grid", name: "Subtle Grid", price: 30, css: "repeating-linear-gradient(90deg,#1e293b 0 1px,#0f172a 1px 12px)" },
+      { id: "stars", name: "Starfield Dots", price: 120, css: "radial-gradient(#fff 1px,#090d1a 1px)" },
+      { id: "aurora", name: "Aurora Glow", price: 400, css: "linear-gradient(135deg,#0284c7,#7e22ce,#059669)" },
+      { id: "lava", name: "Lava Pulse", price: 1500, css: "linear-gradient(135deg,#dc2626,#ea580c,#eab308)" },
+      { id: "galaxy", name: "Galaxy Drift", price: 4500, css: "linear-gradient(135deg,#312e81,#9d174d,#0f172a)" }
+    ];
+    const defaultState = {
+      nickname: "", age: null, money: 0, unlockedLevel: 1, currentLevel: 1, clearedLevels: {},
+      scores: { x: 0, o: 0, d: 0 }, freeRevives: 1, soundOn: true,
+      ownedThemes: ["classic-dark", "clean-light"], ownedBoards: ["classic"], ownedBackgrounds: ["solid"],
+      activeTheme: "classic-dark", activeBoard: "classic", activeBackground: "solid",
+      customX: null, customO: null, customAccent: null, friendName: "Friend"
+    };
+    let state = loadState(), mode = "ai", onlineOpponent = "SkyPlayer99", onlineRoomCode = "";
+    let board = Array(9).fill(null), turn = "X", gameOver = false, lastSnapshot = null, aiTimer = null, audioCtx = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(defaultState));
+        return Object.assign(JSON.parse(JSON.stringify(defaultState)), JSON.parse(raw));
+      } catch (e) { return JSON.parse(JSON.stringify(defaultState)); }
+    }
+    function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+    function getLevelReward(lvl) {
+      if (lvl <= 50) return Math.max(10, Math.round((10 * Math.pow(1000, (lvl - 1) / 49)) / 10) * 10);
+      return Math.round((10000 + (lvl - 50) * 1800) / 100) * 100;
+    }
+    function getDifficultyLabel(lvl) {
+      if (lvl <= 10) return "Easy AI"; if (lvl <= 25) return "Casual AI"; if (lvl <= 45) return "Medium AI";
+      if (lvl <= 65) return "Hard AI"; if (lvl <= 85) return "Expert AI"; return "Unbeatable AI";
+    }
+    function fmtMoney(n) { return "$" + Number(n || 0).toLocaleString(); }
+    function toast(msg) {
+      const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show");
+      clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+    function beep(freq, dur, type = "sine", vol = 0.08) {
+      if (!state.soundOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.value = freq; gain.gain.value = vol;
+        osc.connect(gain); gain.connect(audioCtx.destination); osc.start();
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur); osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+    function hexToRgba(hex, a) {
+      const h = hex.replace("#", ""), n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+      return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+    }
+    function applyVisuals() {
+      const t = THEMES.find(x => x.id === state.activeTheme) || THEMES[0], r = document.documentElement.style;
+      r.setProperty("--bg", t.bg); r.setProperty("--surface", t.surface); r.setProperty("--surface-2", t.surface2);
+      r.setProperty("--border", t.border); r.setProperty("--text", t.text); r.setProperty("--muted", t.muted);
+      r.setProperty("--accent", state.customAccent || t.accent);
+      r.setProperty("--accent-soft", hexToRgba(state.customAccent || t.accent, 0.18));
+      r.setProperty("--x-color", state.customX || t.x); r.setProperty("--o-color", state.customO || t.o);
+      r.setProperty("--board-bg", t.surface); r.setProperty("--board-border", t.border);
+      document.body.classList.remove("bg-grid", "bg-stars", "bg-aurora", "bg-lava", "bg-galaxy");
+      if (state.activeBackground !== "solid") document.body.classList.add("bg-" + state.activeBackground);
+      document.getElementById("boardWrap").className = "board-wrap board-style-" + state.activeBoard;
+      document.getElementById("pickX").value = state.customX || t.x;
+      document.getElementById("pickO").value = state.customO || t.o;
+      document.getElementById("pickAccent").value = state.customAccent || t.accent;
+    }
+    function updateHeader() {
+      document.getElementById("moneyDisplay").textContent = fmtMoney(state.money);
+      document.getElementById("profileBtn").textContent = state.nickname ? `${state.nickname} (${state.age})` : "Set Profile";
+      document.getElementById("soundBtn").textContent = state.soundOn ? "🔊" : "🔇";
+    }
+    function updateLabels() {
+      const lvl = state.currentLevel, rew = getLevelReward(lvl);
+      document.getElementById("pillLvl").textContent = lvl; document.getElementById("sideLvl").textContent = lvl;
+      document.getElementById("sideReward").textContent = fmtMoney(rew);
+      document.getElementById("lvlBar").style.width = `${Math.max(1, lvl)}%`;
+      document.getElementById("diffLabel").textContent = getDifficultyLabel(lvl);
+      document.getElementById("unlockedCount").textContent = state.unlockedLevel;
+      document.getElementById("freeRevivesLbl").textContent = state.freeRevives;
+      document.getElementById("nameX").textContent = state.nickname || "You";
+      document.getElementById("subX").textContent = "Side X";
+      if (mode === "ai") {
+        document.getElementById("nameO").textContent = `AI Lvl ${lvl}`;
+        document.getElementById("subO").textContent = getDifficultyLabel(lvl);
+        document.getElementById("scoreOLbl").textContent = "AI Wins";
+      } else if (mode === "friend") {
+        document.getElementById("nameO").textContent = state.friendName || "Friend";
+        document.getElementById("subO").textContent = "Same Device (O)";
+        document.getElementById("scoreOLbl").textContent = `${state.friendName || "Friend"} Wins`;
+      } else {
+        document.getElementById("nameO").textContent = onlineOpponent;
+        document.getElementById("subO").textContent = onlineRoomCode ? `Room ${onlineRoomCode}` : "Simulated Online";
+        document.getElementById("scoreOLbl").textContent = "Opp Wins";
+      }
+      document.getElementById("aiPanel").style.display = mode === "ai" ? "block" : "none";
+      document.getElementById("friendPanel").style.display = mode === "friend" ? "block" : "none";
+      document.getElementById("scoreX").textContent = state.scores.x;
+      document.getElementById("scoreO").textContent = state.scores.o;
+      document.getElementById("scoreD").textContent = state.scores.d;
+    }
+    function renderBoard(winLine = null, popIdx = -1) {
+      const el = document.getElementById("board"); el.innerHTML = "";
+      for (let i = 0; i < 9; i++) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "cell";
+        const val = board[i];
+        if (val) { btn.textContent = val; btn.classList.add("taken", val.toLowerCase()); }
+        if (gameOver || (mode !== "friend" && turn === "O")) btn.classList.add("disabled");
+        if (winLine && winLine.includes(i)) btn.classList.add("win");
+        if (i === popIdx) btn.classList.add("pop");
+        btn.addEventListener("click", () => handleMove(i));
+        el.appendChild(btn);
+      }
+      drawWinLine(winLine); updateTurnHighlight();
+    }
+    function drawWinLine(line) {
+      const svg = document.getElementById("winSvg"); svg.innerHTML = ""; if (!line) return;
+      const c = [[50,50],[150,50],[250,50],[50,150],[150,150],[250,150],[50,250],[150,250],[250,250]];
+      const [a, , b] = line, el = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      el.setAttribute("x1", c[a][0]); el.setAttribute("y1", c[a][1]);
+      el.setAttribute("x2", c[b][0]); el.setAttribute("y2", c[b][1]);
+      el.setAttribute("stroke", "#22c55e"); el.setAttribute("stroke-width", "10"); el.setAttribute("stroke-linecap", "round");
+      svg.appendChild(el);
+    }
+    function updateTurnHighlight() {
+      document.getElementById("cardX").classList.toggle("active-turn-x", !gameOver && turn === "X");
+      document.getElementById("cardO").classList.toggle("active-turn-o", !gameOver && turn === "O");
+    }
+    function checkWinner(b) {
+      for (const l of WIN_LINES) { const [a,i,c] = l; if (b[a] && b[a] === b[i] && b[a] === b[c]) return { winner: b[a], line: l }; }
+      return b.every(Boolean) ? { winner: "D", line: null } : null;
+    }
+    function setStatus(text, cls) {
+      const s = document.getElementById("statusBanner"); s.textContent = text;
+      s.className = "status-banner" + (cls ? " " + cls : "");
+    }
+    function startNewRound() {
+      clearTimeout(aiTimer); board = Array(9).fill(null); turn = "X"; gameOver = false; lastSnapshot = null;
+      document.getElementById("reviveBtn").style.display = "none";
+      document.getElementById("nextLevelBtn").style.display = "none";
+      setStatus(`${state.nickname || "Your"}'s turn (X)`, ""); renderBoard(); updateLabels();
+    }
+    function handleMove(idx) {
+      if (gameOver || board[idx] || (mode !== "friend" && turn === "O")) return;
+      if (turn === "X") lastSnapshot = board.slice();
+      board[idx] = turn; beep(turn === "X" ? 520 : 410, 0.08, "triangle");
+      const res = checkWinner(board); if (res) { finishRound(res, idx); return; }
+      turn = turn === "X" ? "O" : "X"; renderBoard(null, idx);
+      if (mode === "friend") {
+        setStatus(`${turn === "X" ? (state.nickname || "Player 1") : (state.friendName || "Friend")}'s turn (${turn})`, "");
+      } else {
+        setStatus(mode === "ai" ? `AI Level ${state.currentLevel} thinking...` : `${onlineOpponent} thinking...`, "");
+        aiTimer = setTimeout(doAiTurn, 420);
+      }
+    }
+    function doAiTurn() {
+      if (gameOver) return;
+      const move = pickAiMove(board, mode === "ai" ? state.currentLevel : 55); if (move === -1) return;
+      board[move] = "O"; beep(360, 0.09, "sine");
+      const res = checkWinner(board); if (res) { finishRound(res, move); return; }
+      turn = "X"; setStatus(`${state.nickname || "Your"}'s turn (X)`, ""); renderBoard(null, move);
+    }
+    function pickAiMove(b, lvl) {
+      const empties = b.map((v, i) => v ? -1 : i).filter(i => i >= 0); if (!empties.length) return -1;
+      const smartProb = Math.min(1, 0.15 + (lvl - 1) * (0.85 / 99));
+      if ((lvl === 1 && Math.random() < 0.85) || Math.random() > smartProb) return empties[Math.floor(Math.random() * empties.length)];
+      for (const mark of ["O", "X"]) for (const i of empties) { b[i] = mark; const w = checkWinner(b); b[i] = null; if (w && w.winner === mark) return i; }
+      if (lvl >= 75 || Math.random() < Math.max(0, (lvl - 15) / 65)) {
+        let bestScore = -Infinity, bestMoves = [];
+        for (const i of empties) {
+          b[i] = "O"; const sc = minimax(b, 0, false); b[i] = null;
+          if (sc > bestScore) { bestScore = sc; bestMoves = [i]; } else if (sc === bestScore) bestMoves.push(i);
+        }
+        return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      }
+      if (empties.includes(4) && Math.random() < 0.7) return 4;
+      const corners = [0,2,6,8].filter(i => empties.includes(i));
+      return corners.length && Math.random() < 0.65 ? corners[Math.floor(Math.random() * corners.length)] : empties[Math.floor(Math.random() * empties.length)];
+    }
+    function minimax(b, depth, isMax) {
+      const res = checkWinner(b);
+      if (res) return res.winner === "O" ? 10 - depth : res.winner === "X" ? depth - 10 : 0;
+      let best = isMax ? -Infinity : Infinity;
+      for (let i = 0; i < 9; i++) {
+        if (b[i]) continue; b[i] = isMax ? "O" : "X";
+        const val = minimax(b, depth + 1, !isMax); b[i] = null;
+        best = isMax ? Math.max(best, val) : Math.min(best, val);
+      }
+      return best;
+    }
+    function getReviveCost() { return Math.max(5, Math.round(getLevelReward(state.currentLevel) * 0.25)); }
+    function finishRound(res, lastIdx) {
+      gameOver = true; renderBoard(res.line, lastIdx);
+      const reviveBtn = document.getElementById("reviveBtn"), nextBtn = document.getElementById("nextLevelBtn");
+      reviveBtn.style.display = "none"; nextBtn.style.display = "none";
+      if (res.winner === "D") {
+        state.scores.d++;
+        if (mode === "ai") { const tip = Math.max(5, Math.round(getLevelReward(state.currentLevel) * 0.15)); state.money += tip; setStatus(`Draw! Consolation +${fmtMoney(tip)}`, ""); }
+        else setStatus("It's a draw!", "");
+        beep(300, 0.18, "sine");
+      } else if (res.winner === "X") {
+        state.scores.x++; beep(660, 0.15, "triangle"); setTimeout(() => beep(880, 0.22, "triangle"), 110);
+        if (mode === "ai") {
+          const lvl = state.currentLevel, firstClear = !state.clearedLevels[lvl];
+          const reward = firstClear ? getLevelReward(lvl) : Math.max(5, Math.round(getLevelReward(lvl) * 0.25));
+          state.money += reward; state.clearedLevels[lvl] = true;
+          if (lvl >= state.unlockedLevel && lvl < 100) state.unlockedLevel = lvl + 1;
+          setStatus(`${state.nickname || "You"} won! +${fmtMoney(reward)}${firstClear ? "" : " (replay)"}`, "win");
+          if (lvl < 100) nextBtn.style.display = "inline-flex";
+        } else setStatus(`${state.nickname || "Player 1"} wins!`, "win");
+      } else {
+        state.scores.o++; beep(180, 0.26, "sawtooth", 0.06);
+        if (mode === "ai") {
+          setStatus(`AI Level ${state.currentLevel} won! Use Revive to undo.`, "lose");
+          if (lastSnapshot) {
+            reviveBtn.textContent = state.freeRevives > 0 ? "Revive (FREE)" : `Revive (${fmtMoney(getReviveCost())})`;
+            reviveBtn.style.display = "inline-flex";
+          }
+        } else if (mode === "friend") setStatus(`${state.friendName || "Friend"} wins!`, "win");
+        else setStatus(`${onlineOpponent} wins!`, "lose");
+      }
+      saveState(); updateHeader(); updateLabels(); renderLevels();
+    }
+    function useRevive() {
+      if (!lastSnapshot || !gameOver) return;
+      if (state.freeRevives > 0) { state.freeRevives--; toast("Used free Revive! Your turn again."); }
+      else {
+        const cost = getReviveCost(); if (state.money < cost) { toast(`Need ${fmtMoney(cost)} to revive!`); return; }
+        state.money -= cost; toast(`Revived for ${fmtMoney(cost)}!`);
+      }
+      board = lastSnapshot.slice(); turn = "X"; gameOver = false;
+      state.scores.o = Math.max(0, state.scores.o - 1);
+      document.getElementById("reviveBtn").style.display = "none";
+      setStatus("Revived! Make a better move (X)", "");
+      saveState(); updateHeader(); updateLabels(); renderBoard();
+    }
+    function renderLevels() {
+      const grid = document.getElementById("levelsGrid"); grid.innerHTML = "";
+      for (let i = 1; i <= 100; i++) {
+        const btn = document.createElement("button"); btn.type = "button"; btn.className = "lvl-btn";
+        const unlocked = i <= state.unlockedLevel; if (!unlocked) btn.disabled = true;
+        if (i === state.currentLevel) btn.classList.add("current"); if (state.clearedLevels[i]) btn.classList.add("cleared");
+        btn.innerHTML = `<div class="lvl-btn-num">${unlocked ? (state.clearedLevels[i] ? "✓ " : "") : "🔒 "}${i}</div><div class="lvl-btn-pay">${fmtMoney(getLevelReward(i))}</div>`;
+        btn.addEventListener("click", () => { state.currentLevel = i; mode = "ai"; syncModePills(); switchTab("play"); startNewRound(); });
+        grid.appendChild(btn);
+      }
+    }
+    function renderShop() {
+      const build = (gridId, list, ownedArr, activeKey, swatchFn, onEquip) => {
+        const g = document.getElementById(gridId); g.innerHTML = "";
+        for (const item of list) {
+          const owned = ownedArr.includes(item.id), eq = state[activeKey] === item.id;
+          const card = document.createElement("div"); card.className = "shop-item" + (eq ? " equipped" : "");
+          card.innerHTML = `<div class="swatch-row">${swatchFn(item)}</div><div class="item-name">${item.name}</div><div class="item-price">${owned ? "Owned" : fmtMoney(item.price)}</div>`;
+          const b = document.createElement("button"); b.type = "button"; b.className = "btn sm " + (eq ? "" : "primary");
+          b.textContent = eq ? "Equipped ✓" : owned ? "Equip" : `Buy ${fmtMoney(item.price)}`; b.disabled = eq;
+          b.addEventListener("click", () => {
+            if (owned) { state[activeKey] = item.id; if (onEquip) onEquip(); toast(`Equipped ${item.name}!`); }
+            else if (state.money >= item.price) { state.money -= item.price; ownedArr.push(item.id); state[activeKey] = item.id; if (onEquip) onEquip(); beep(780, 0.14, "triangle"); toast(`Unlocked ${item.name}!`); }
+            else { toast(`Need ${fmtMoney(item.price - state.money)} more!`); return; }
+            saveState(); applyVisuals(); updateHeader(); renderShop();
+          });
+          card.appendChild(b); g.appendChild(card);
+        }
+      };
+      build("themesGrid", THEMES, state.ownedThemes, "activeTheme", t => `<div style="background:${t.bg}"></div><div style="background:${t.surface2}"></div><div style="background:${t.accent}"></div><div style="background:${t.x}"></div><div style="background:${t.o}"></div>`, () => { state.customX = null; state.customO = null; state.customAccent = null; });
+      build("boardsGrid", BOARDS, state.ownedBoards, "activeBoard", item => item.colors.map(c => `<div style="background:${c}"></div>`).join(""));
+      build("backgroundsGrid", BACKGROUNDS, state.ownedBackgrounds, "activeBackground", item => `<div style="background:${item.css}"></div>`);
+    }
+    function switchTab(tab) {
+      document.querySelectorAll(".nav-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + tab));
+      if (tab === "levels") renderLevels(); if (tab === "shop") renderShop();
+    }
+    function syncModePills() { document.querySelectorAll(".mode-pill").forEach(p => p.classList.toggle("active", p.dataset.mode === mode)); }
+    function openProfileModal(isFirst) {
+      document.getElementById("modalTitle").textContent = isFirst ? "Welcome to tik tac online" : "Edit Profile";
+      document.getElementById("closeModalBtn").style.display = isFirst ? "none" : "inline-flex";
+      document.getElementById("nickInput").value = state.nickname || "";
+      document.getElementById("ageInput").value = state.age || "";
+      document.getElementById("joinError").textContent = "";
+      document.getElementById("joinModal").classList.add("open");
+    }
+    function genRoomCode() {
+      const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let o = "";
+      for (let i = 0; i < 6; i++) o += ch[Math.floor(Math.random() * ch.length)]; return o;
+    }
+    document.querySelectorAll(".nav-tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    document.querySelectorAll(".mode-pill").forEach(b => b.addEventListener("click", () => { mode = b.dataset.mode; syncModePills(); startNewRound(); }));
+    document.getElementById("newRoundBtn").addEventListener("click", startNewRound);
+    document.getElementById("reviveBtn").addEventListener("click", useRevive);
+    document.getElementById("nextLevelBtn").addEventListener("click", () => { if (state.currentLevel < 100) { state.currentLevel++; saveState(); startNewRound(); } });
+    document.getElementById("resetScoresBtn").addEventListener("click", () => { state.scores = { x: 0, o: 0, d: 0 }; saveState(); updateLabels(); toast("Scoreboard reset!"); });
+    document.getElementById("jumpHighestBtn").addEventListener("click", () => { state.currentLevel = state.unlockedLevel; mode = "ai"; syncModePills(); switchTab("play"); startNewRound(); });
+    document.getElementById("soundBtn").addEventListener("click", () => { state.soundOn = !state.soundOn; saveState(); updateHeader(); toast(state.soundOn ? "Sound ON" : "Sound OFF"); });
+    document.getElementById("friendNameInput").value = state.friendName || "Friend";
+    document.getElementById("friendNameInput").addEventListener("input", e => { state.friendName = e.target.value.trim() || "Friend"; saveState(); updateLabels(); });
+    document.getElementById("pickX").addEventListener("input", e => { state.customX = e.target.value; saveState(); applyVisuals(); });
+    document.getElementById("pickO").addEventListener("input", e => { state.customO = e.target.value; saveState(); applyVisuals(); });
+    document.getElementById("pickAccent").addEventListener("input", e => { state.customAccent = e.target.value; saveState(); applyVisuals(); });
+    document.getElementById("resetColorsBtn").addEventListener("click", () => { state.customX = null; state.customO = null; state.customAccent = null; saveState(); applyVisuals(); toast("Custom colors reset!"); });
+    document.getElementById("profileBtn").addEventListener("click", () => openProfileModal(false));
+    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("joinModal").classList.remove("open"));
+    document.getElementById("saveProfileBtn").addEventListener("click", () => {
+      const nick = document.getElementById("nickInput").value.trim(), age = parseInt(document.getElementById("ageInput").value, 10), err = document.getElementById("joinError");
+      if (!nick) { err.textContent = "Please enter a nickname."; return; }
+      if (!age || age < 1 || age > 120) { err.textContent = "Please enter a valid age (1–120)."; return; }
+      state.nickname = nick; state.age = age; saveState(); updateHeader(); updateLabels();
+      document.getElementById("joinModal").classList.remove("open"); toast(`Welcome, ${nick}!`);
+    });
+    document.getElementById("createRoomBtn").addEventListener("click", () => {
+      onlineRoomCode = genRoomCode(); document.getElementById("roomCodeBox").textContent = onlineRoomCode;
+      onlineOpponent = "Friend (Room)"; mode = "online"; syncModePills(); switchTab("play"); startNewRound();
+      toast(`Room ${onlineRoomCode} ready (preview mode)`);
+    });
+    document.getElementById("joinRoomBtn").addEventListener("click", () => {
+      const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+      if (code.length < 4) { toast("Enter a valid room code!"); return; }
+      onlineRoomCode = code; onlineOpponent = "Guest_" + code.slice(-2); mode = "online"; syncModePills(); switchTab("play"); startNewRound();
+      toast(`Joined room ${code} (preview mode)`);
+    });
+    document.getElementById("quickMatchBtn").addEventListener("click", () => {
+      const names = ["ApexX", "Noor99", "Zara_MV", "BlazePro", "Kai_21"];
+      onlineOpponent = names[Math.floor(Math.random() * names.length)]; onlineRoomCode = genRoomCode();
+      mode = "online"; syncModePills(); switchTab("play"); startNewRound(); toast(`Matched with ${onlineOpponent}!`);
+    });
+    applyVisuals(); updateHeader(); renderBoard(); updateLabels(); renderLevels(); renderShop();
+    if (!state.nickname || !state.age) openProfileModal(true);
+  </script>
+</body>
+</html>
